@@ -1061,5 +1061,39 @@ if(OLDHOST&&navigator.onLine)fetch(NEWURL+'manifest.webmanifest',{mode:'no-cors'
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
+<!--kbfix: ввод с клавиатуры на iPhone/Android © Елена Кирсанова-->
+<script>
+(function(){
+  /* 1) Нажатие на значок, подпись или край поля ставит курсор в поле и открывает клавиатуру.
+     2) Перед касанием поле получает шрифт не меньше 16px — iPhone не приближает экран.
+     3) Поле, на которое перешёл фокус, прокручивается над клавиатурой. */
+  var FIELD='input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([type=button]):not([type=submit]):not([type=reset]):not([disabled]):not([readonly]),textarea:not([disabled]):not([readonly])';
+  var ACTIVE='input,textarea,select,button,a,label[for],[contenteditable=""],[contenteditable=true],[onclick],[role=button],[data-a],[data-act],[data-action]';
+  function grow(el){try{if(el&&el.matches&&el.matches(FIELD)&&parseFloat(getComputedStyle(el).fontSize)<16)el.style.fontSize='16px'}catch(e){}}
+  function under(x,y){try{var a=document.elementsFromPoint(x,y);for(var i=0;i<a.length&&i<6;i++){if(a[i].matches&&a[i].matches(FIELD))return a[i];if(a[i].matches&&a[i].matches('button,a,select'))return null}}catch(e){}return null}
+  function near(t){
+    var box=t.closest&&t.closest('label');if(box){var f=box.querySelector(FIELD);if(f)return f}
+    var el=t;
+    for(var k=0;k<3&&el&&el!==document.body;k++){
+      if(el.onclick||getComputedStyle(el).cursor==='pointer')return null;
+      el=el.parentElement;if(!el||el===document.body)break;
+      var r=el.getBoundingClientRect();if(r.height>140)break;
+      var fs=el.querySelectorAll(FIELD);if(fs.length>1)break;
+      if(fs.length===1){if(el.onclick||el.querySelectorAll('button,a,select,input[type=checkbox],input[type=radio]').length>1)break;return fs[0]}
+    }
+    return null;
+  }
+  document.addEventListener('touchstart',function(e){var t=e.target;if(!t||!t.closest)return;grow(t.closest(FIELD)||(e.touches[0]&&under(e.touches[0].clientX,e.touches[0].clientY)))},{passive:true,capture:true});
+  document.addEventListener('click',function(e){
+    var t=e.target;if(!t||!t.closest||t.closest(ACTIVE))return;
+    var f=under(e.clientX,e.clientY)||near(t);
+    if(f&&document.activeElement!==f){grow(f);f.focus();try{var n=f.value?f.value.length:0;if(f.setSelectionRange&&/^(text|search|tel|url|password|)$/.test(f.type||''))f.setSelectionRange(n,n)}catch(x){}}
+  },true);
+  document.addEventListener('focusin',function(e){
+    var el=e.target;if(!el||!el.matches||!el.matches(FIELD))return;
+    setTimeout(function(){try{if(document.activeElement!==el)return;var vv=window.visualViewport,h=vv?vv.height:innerHeight,r=el.getBoundingClientRect();if(r.bottom>h-8||r.top<0)el.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){}},350);
+  });
+})();
+</script>
 </body>
 </html>
