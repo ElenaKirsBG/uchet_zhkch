@@ -110,7 +110,7 @@ main.wrap.flat{margin-top:16px}
 
 /* формы */
 .fld{margin-top:12px;min-width:0}
-.fld>label{display:block;font-size:12px;font-weight:750;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}
+.fld>label{display:block;cursor:text;font-size:12px;font-weight:750;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}
 .in{width:100%;border:1.5px solid var(--line);background:var(--card2);color:var(--ink);border-radius:14px;padding:11px 12px;font:16px/1.3 inherit;outline:none;-webkit-appearance:none;appearance:none;min-height:46px}
 select.in{background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:32px}
 .in:focus{border-color:var(--acc);box-shadow:0 0 0 4px rgba(124,58,237,.15)}
@@ -410,7 +410,7 @@ return{init,isPro,open,close,cardHTML,status,mount,trialOn,left,licOk}})();
    ВАЖНО: записи и тарифы лежат под прежними ключами utility_records_data и utility_tariff_rules
    в прежнем формате — данные из первой версии приложения открываются без переноса и без изменений. */
 'use strict';
-const VERSION='2.0';
+const VERSION='2.0.1';
 const NEWURL='https://kommunal.elenakirsanova.com/';
 const OLDHOST=/\.github\.io$/i.test(location.hostname);
 let newLive=false;
@@ -677,7 +677,7 @@ function recalc(src){const t=cat(F.category,FM.obj).type;
 const iv=(k,v,z)=>{const n=getK(k);return v!==undefined?v:(n==null||(n===0&&!z)?'':String(n))};
 function getK(k){return k.split('.').reduce((o,p)=>o==null?o:o[p],F)}
 function setK(k,v){const ps=k.split('.');let o=F;for(let i=0;i<ps.length-1;i++){o=o[ps[i]]=o[ps[i]]||{}}o[ps[ps.length-1]]=v}
-const inp=(k,label,src,ph,z)=>`<div class="fld"><label>${label}</label><input class="in num" inputmode="decimal" autocomplete="off" data-k="${k}" data-n="1" data-src="${src}" ${z?'data-z="1"':''} placeholder="${ph||'0'}" value="${esc(iv(k,undefined,z))}"></div>`;
+const inp=(k,label,src,ph,z)=>`<div class="fld"><label>${label}</label><input class="in num" type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" autocorrect="off" spellcheck="false" data-k="${k}" data-n="1" data-src="${src}" ${z?'data-z="1"':''} placeholder="${ph||'0'}" value="${esc(iv(k,undefined,z))}"></div>`;
 function drawForm(){const o=FM.obj,c=cat(F.category,o),t=c.type,showVat=(o.vat&&o.vat.on)||num(F.vatRate)>0;
  let h=shh(FM.isNew?'Новая запись':'Изменить запись');
  if(FM.isNew)h+=`<div class="cchips">`+o.cats.map(id=>{const k=cat(id,o);return`<button class="cc ${id===F.category?'on':''}" style="${cv(k)}" data-a="f-cat" data-cat="${id}">${k.emoji} ${esc(k.title)}</button>`}).join('')+`</div>`;
@@ -1026,7 +1026,9 @@ const ACT={
  'ob-p':b=>{OB.name=($('obName')||{}).value||OB.name;OB.p=b.dataset.v;OB.cur=PRESETS[OB.p].currency;onboarding()},
  'ob-go':()=>{const name=(($('obName')||{}).value||'').trim()||'Моя квартира',cur=($('obCur')||{}).value||PRESETS[OB.p].currency;S=defaultSettings(OB.p,name,cur);fixSettings();saveSettings();firstRun=false;closeSheet();render();toast('Готово! Внесите первую запись ✓')}
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!b.dataset.a)return;const f=ACT[b.dataset.a];if(f){e.preventDefault();f(b,e)}});
+document.addEventListener('click',e=>{const t=e.target;
+ if(t.closest&&!t.closest('input,select,textarea,button,a,[data-a],.pb,.chk,.sw')){const f=t.closest('.fld');if(f){const i=f.querySelector('input.in,select.in,textarea.in');if(i){i.focus();return}}}
+ const b=t.closest('[data-a]');if(!b||!b.dataset.a)return;const f=ACT[b.dataset.a];if(f){e.preventDefault();f(b,e)}});
 document.addEventListener('input',e=>{const el=e.target;
  if(el.dataset.k&&F){const v=el.dataset.n?num(el.value):el.value;setK(el.dataset.k,v);const s=el.dataset.src;if(s&&s!=='text'&&s!=='date'){recalc(s);syncForm(el)}return}
  if(el.dataset.e&&E){if(el.dataset.e==='name')E.name=el.value;else if(el.dataset.e==='vatRate')E.vat.rate=num(el.value);return}
@@ -1045,7 +1047,10 @@ document.addEventListener('change',e=>{const el=e.target,a=el.dataset.a2;
  if(el.id==='hStatus'){H.status=el.value;$('hlist').innerHTML=histList();return}
  if(el.id==='obCur'){OB.cur=el.value;return}
  if(el.id==='fileImport'){const f=el.files&&el.files[0];if(f)importFile(f)}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('sheet').classList.contains('on')&&!sheetLock)closeSheet()});
+document.addEventListener('focusin',e=>{const el=e.target;if(!el||!el.classList||!el.classList.contains('in'))return;
+ if(el.dataset.n&&el.value)setTimeout(()=>{try{if(document.activeElement===el)el.setSelectionRange(0,el.value.length)}catch(x){}},30);
+ if(el.closest('.sh'))setTimeout(()=>{try{if(document.activeElement===el)el.scrollIntoView({block:'center',behavior:'smooth'})}catch(x){}},350)});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.n){const all=[...document.querySelectorAll('#sheet input.in[data-n]')],i=all.indexOf(e.target);e.preventDefault();if(all[i+1])all[i+1].focus();else e.target.blur();return}if(e.key==='Escape'&&$('sheet').classList.contains('on')&&!sheetLock)closeSheet()});
 
 /* ---------- запуск ---------- */
 load();applyTheme();
