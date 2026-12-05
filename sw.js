@@ -1,3 +1,52 @@
+/* pwa-kit:nav v1 — открытие страниц приложения © Елена Кирсанова
+   Сначала свежая версия с сайта (до 4 секунд), без сети или при медленной сети — сохранённая копия.
+   Так обновления видны сразу, а без интернета приложение всё равно открывается.
+   Ответы, полученные через перенаправление, «очищаются» (иначе Safari показывает ошибку). */
+(function () {
+  var PAGES = 'pwakit-pages';
+  function clean(r) {
+    if (!r || !r.redirected) return Promise.resolve(r);
+    return r.blob().then(function (b) { return new Response(b, { status: r.status, statusText: r.statusText, headers: r.headers }); });
+  }
+  function pageKey(url) { var u = new URL(url); u.search = ''; u.hash = ''; u.pathname = u.pathname.replace(/index\.html$/, ''); return u.href; }
+  function fromCache(key) {
+    var root = new URL('./', self.registration.scope).href;
+    return caches.open(PAGES).then(function (c) { return c.match(key); })
+      .then(function (m) { return m || caches.match(key, { ignoreSearch: true }); })
+      .then(function (m) { return m || caches.match(key + 'index.html', { ignoreSearch: true }); })
+      .then(function (m) { return m || (key === root ? null : caches.open(PAGES).then(function (c) { return c.match(root); })); })
+      .then(function (m) { return m || caches.match(root, { ignoreSearch: true }); })
+      .then(function (m) { return m || caches.match(root + 'index.html', { ignoreSearch: true }); })
+      .then(function (m) { return m ? clean(m) : null; });
+  }
+  self.addEventListener('fetch', function (e) {
+    var r = e.request;
+    if (r.mode !== 'navigate' || r.method !== 'GET') return;
+    var u = new URL(r.url);
+    if (u.origin !== self.location.origin || /\/api\//.test(u.pathname) || /\/logout\/?$/.test(u.pathname)) return;
+    e.stopImmediatePropagation();
+    var key = pageKey(r.url);
+    var net = fetch(r).then(function (res) {
+      if (res.type === 'opaqueredirect') return res;                 // браузер сам перейдёт по адресу
+      return clean(res).then(function (c) {
+        if (c.ok && c.type === 'basic') { var cp = c.clone(); caches.open(PAGES).then(function (ch) { return ch.put(key, cp); }).catch(function () {}); }
+        return c;
+      });
+    }).catch(function () { return null; });
+    e.respondWith(Promise.race([net, new Promise(function (res) { setTimeout(function () { res(undefined); }, 4000); })]).then(function (fresh) {
+      if (fresh && (fresh.ok || fresh.type === 'opaqueredirect')) return fresh;
+      return fromCache(key).then(function (cached) {
+        if (cached) { if (fresh === undefined) e.waitUntil(net); return cached; }
+        if (fresh) return fresh;                                       // 404/500 без сохранённой копии
+        return net.then(function (late) {
+          return late || new Response('<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><p style="font:16px -apple-system,Segoe UI,sans-serif;padding:24px">Нет соединения с сайтом. Откройте приложение один раз при подключённом интернете — после этого оно будет работать и без него.</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+        });
+      });
+    }));
+  });
+})();
+/* /pwa-kit:nav */
+
 // Коммуналка — учёт коммунальных платежей · © 2026 Елена Кирсанова. Все права защищены.
 // Офлайн-режим: приложение ВСЕГДА открывается из памяти устройства, обновления скачиваются в фоне.
 // Данные пользователя (записи, тарифы, фото) этот файл не трогает.

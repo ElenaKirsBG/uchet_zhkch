@@ -1095,5 +1095,122 @@ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catc
   });
 })();
 </script>
+<!--pwa-kit v1: единая установка приложения на iPhone, Android и компьютер © Елена Кирсанова-->
+<script>
+(function () {
+  if (window.PWAKit) return;
+  var D = document, W = window, LS = null;
+  try { LS = W.localStorage; } catch (e) {}
+  var t = D.querySelector('meta[name="apple-mobile-web-app-title"]');
+  var NAME = (t && t.content) || (D.title || 'приложение').split(/[—|·–-]/)[0].trim();
+  var PATH = location.pathname.replace(/[^\/]*$/, '');
+  var LINK = location.origin + PATH;
+  var KEY = 'pwakit:' + PATH;
+  var ua = navigator.userAgent || '';
+  var IOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var ANDROID = /Android/.test(ua);
+  var INAPP = /Telegram|WhatsApp|Instagram|FBAN|FBAV|FB_IAB|VKClient|vkcom|OKApp|Line\/|MicroMessenger|YaApp|Viber/i.test(ua);
+  var IOS_OTHER = IOS && /CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser|GSA\//.test(ua);
+  var SAMSUNG = /SamsungBrowser/.test(ua);
+  var MAC_SAFARI = !IOS && /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua);
+  var FIREFOX_DESK = !ANDROID && !IOS && /Firefox\//.test(ua);
+  function standalone() { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: minimal-ui)').matches || navigator.standalone === true; } catch (e) { return false; } }
+  var bip = null;
+  W.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); bip = e; var b = D.getElementById('pkNative'); if (b) b.hidden = false; });
+  W.addEventListener('appinstalled', function () { bip = null; close(); try { LS && LS.setItem(KEY, 'installed'); } catch (e) {} toast('Готово! Приложение «' + NAME + '» установлено — открывайте его с иконки.'); });
+
+  /* ── метка ?from=site: ссылка со страницы сайта ── */
+  var viaSite = /[?&]from=site\b/.test(location.search);
+  if (viaSite) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} }
+
+  var CSS = '#pkSheet{position:fixed;inset:0;z-index:2147483000;background:rgba(18,12,28,.55);display:flex;align-items:flex-end;justify-content:center;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#231c2b}'
+    + '#pkSheet .pk{background:#fffaf3;width:100%;max-width:520px;max-height:90vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)}'
+    + '@media(min-width:700px){#pkSheet{align-items:center}#pkSheet .pk{border-radius:20px}}'
+    + '#pkSheet h3{margin:0 0 6px;font:700 19px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#231c2b}#pkSheet b{font-weight:700}#pkSheet .m{color:#6a6175;font-size:14px}#pkSheet ol{margin:10px 0 12px;padding-left:22px}#pkSheet li{margin:4px 0}'
+    + '#pkSheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#pkSheet button{flex:1;min-width:140px;border-radius:12px;padding:12px;font:600 16px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}'
+    + '#pkSheet .p{background:#5b3a99;color:#fff;border:0}#pkSheet .s{background:transparent;color:#5b3a99;border:1.5px solid #5b3a99}#pkSheet .lnk{margin-top:8px;font-size:13px;color:#6a6175;word-break:break-all}'
+    + '#pkSheet .ic{display:inline-block;padding:0 5px;border:1px solid #cfc6da;border-radius:6px;background:#fff;font-size:14px}'
+    + '#pkToast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483001;background:#231c2b;color:#fff;padding:10px 16px;border-radius:12px;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;max-width:90vw;text-align:center}';
+
+  function toast(m) { var d = D.createElement('div'); d.id = 'pkToast'; d.textContent = m; D.body.appendChild(d); setTimeout(function () { d.remove(); }, 3500); }
+  function close() { var s = D.getElementById('pkSheet'); if (s) s.remove(); }
+  function copyLink(btn) {
+    function ok() { if (btn) { btn.textContent = 'Ссылка скопирована ✓'; btn.style.background = '#2e7d4f'; btn.style.color = '#fff'; } }
+    function fb() { try { var x = D.createElement('textarea'); x.value = LINK; x.setAttribute('readonly', ''); x.style.position = 'fixed'; x.style.opacity = '0'; D.body.appendChild(x); x.select(); x.setSelectionRange(0, LINK.length); D.execCommand('copy'); x.remove(); ok(); } catch (e) {} }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(LINK).then(ok, fb); else fb();
+  }
+  var STEP_IOS = '<li><b>«Поделиться»</b> <span class="ic">⬆︎</span> — внизу экрана (в iOS 26: <span class="ic">•••</span> справа от адреса → «Поделиться»).</li>'
+    + '<li>Прокрутите вниз → <b>«На экран „Домой“»</b>.</li><li>Переключатель <b>«Открыть как веб-приложение»</b> оставьте включённым → <b>«Добавить»</b>.</li>';
+  function body(mode) {
+    var h = '', note = '<div class="m" style="margin-top:6px">Открывайте приложение с иконки: так оно запускается на весь экран, работает без интернета, а записи надёжно хранятся на устройстве.</div>';
+    if (mode === 'inside') {
+      return '<h3>📲 Установить приложение «' + NAME + '» отдельной иконкой</h3><div class="m">Вы открыли приложение внутри окна сайта — поэтому нет кнопки «Поделиться».</div>'
+        + '<ol><li>Нажмите <b>«Скопировать ссылку»</b>.</li><li>Откройте <b>' + (IOS ? 'Safari' : 'браузер') + '</b>, вставьте ссылку в адресную строку и перейдите.</li>' + (IOS ? STEP_IOS : '<li>Меню <span class="ic">⋮</span> → <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.</li>') + '</ol>'
+        + '<div class="m">Можно пользоваться и здесь, но записи, сделанные в окне сайта, хранятся отдельно от приложения с собственной иконкой.</div>'
+        + '<div class="row"><button class="p" id="pkCopy">Скопировать ссылку</button><button class="s" id="pkLater">Пользоваться здесь</button></div><div class="lnk">' + LINK + '</div>';
+    }
+    h += '<h3>📲 Установить приложение «' + NAME + '»</h3>';
+    if (INAPP) {
+      h += '<div class="m">Сейчас ссылка открыта внутри мессенджера — отсюда установить нельзя.</div><ol><li>Нажмите <span class="ic">•••</span> или <span class="ic">⋮</span> вверху → <b>«Открыть в ' + (IOS ? 'Safari' : 'браузере') + '»</b>.<br><span class="m">Если такого пункта нет — нажмите «Скопировать ссылку» и вставьте её в ' + (IOS ? 'Safari' : 'Chrome') + '.</span></li>' + (IOS ? STEP_IOS : '<li>Меню <span class="ic">⋮</span> → <b>«Установить приложение»</b>.</li>') + '</ol>';
+      h += '<div class="row"><button class="p" id="pkCopy">Скопировать ссылку</button><button class="s" id="pkLater">Позже</button></div><div class="lnk">' + LINK + '</div>';
+      return h + note;
+    }
+    if (IOS) {
+      if (IOS_OTHER) h += '<div class="m">Удобнее всего установить из <b>Safari</b>: скопируйте ссылку и откройте её там. В Chrome на iPhone: <span class="ic">⬆︎</span> в адресной строке → «На экран „Домой“».</div>';
+      h += '<ol>' + STEP_IOS + '</ol>';
+      h += '<div class="row">' + (IOS_OTHER ? '<button class="p" id="pkCopy">Скопировать ссылку</button>' : '') + '<button class="s" id="pkLater">Понятно</button></div>';
+      return h + note;
+    }
+    h += '<button class="p" id="pkNative" style="width:100%;margin:6px 0 4px"' + (bip ? '' : ' hidden') + '>Установить</button>';
+    if (ANDROID) {
+      h += '<div class="m" id="pkManual">' + (bip ? 'Если кнопка не сработала — вручную:' : 'Как установить:') + '</div><ol>'
+        + (SAMSUNG ? '<li>Меню <span class="ic">≡</span> внизу → <b>«Добавить страницу на»</b> → <b>«Главный экран»</b>.</li>'
+          : '<li>Меню <span class="ic">⋮</span> вверху справа (в Яндекс Браузере — <span class="ic">≡</span>).</li><li><b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b> → <b>«Установить»</b>.</li>')
+        + '</ol>';
+    } else if (MAC_SAFARI) {
+      h += '<ol><li>Меню <b>«Файл»</b> → <b>«Добавить в Dock»</b> (macOS 14 и новее).</li><li>Приложение появится в Dock и Launchpad.</li></ol>';
+    } else if (FIREFOX_DESK) {
+      h += '<div class="m">Firefox на компьютере не умеет устанавливать веб-приложения. Откройте эту страницу в <b>Chrome</b>, <b>Edge</b> или <b>Яндекс Браузере</b> — там появится кнопка установки.</div>';
+      h += '<div class="row"><button class="p" id="pkCopy">Скопировать ссылку</button></div><div class="lnk">' + LINK + '</div>';
+    } else {
+      h += '<ol><li>Значок установки <span class="ic">⊕</span> / <span class="ic">⤓</span> справа в адресной строке<br><span class="m">или меню <span class="ic">⋮</span> → «Установить «' + NAME + '»» («Приложения» → «Установить» в Edge).</span></li><li>Приложение откроется в отдельном окне и появится в меню «Пуск» / Dock.</li></ol>';
+    }
+    h += '<div class="row"><button class="s" id="pkLater">Позже</button></div>';
+    return h + note;
+  }
+  function open(mode) {
+    if (!D.body) return;
+    close();
+    if (!D.getElementById('pkStyle')) { var st = D.createElement('style'); st.id = 'pkStyle'; st.textContent = CSS; D.head.appendChild(st); }
+    var s = D.createElement('div'); s.id = 'pkSheet'; s.innerHTML = '<div class="pk">' + body(mode) + '</div>';
+    s.addEventListener('click', function (e) { if (e.target === s) later(mode); });
+    D.body.appendChild(s);
+    var n = D.getElementById('pkNative'); if (n) n.onclick = function () { if (!bip) return; bip.prompt(); bip.userChoice.then(function (r) { if (r && r.outcome === 'accepted') close(); bip = null; }); };
+    var c = D.getElementById('pkCopy'); if (c) c.onclick = function () { copyLink(c); };
+    var l = D.getElementById('pkLater'); if (l) l.onclick = function () { later(mode); };
+  }
+  function later(mode) {
+    close();
+    try { if (mode === 'inside') sessionStorage.setItem(KEY + ':inside', '1'); else LS && LS.setItem(KEY, String(Date.now())); } catch (e) {}
+  }
+  W.PWAKit = { open: function () { open(standalone() ? 'inside' : 'install'); }, isInstalled: standalone, link: LINK };
+
+  function start() {
+    if (W.PWA_KIT_SILENT) return;                   // приложение само показывает свою подсказку
+    if (standalone()) {
+      var fromSite = viaSite;
+      try { if (!fromSite && D.referrer) { var u = new URL(D.referrer); fromSite = u.origin === location.origin && u.pathname.indexOf(PATH) !== 0; } } catch (e) {}
+      try { if (fromSite && !sessionStorage.getItem(KEY + ':inside')) setTimeout(function () { open('inside'); }, 700); } catch (e) {}
+      return;
+    }
+    var last = 0; try { last = LS ? LS.getItem(KEY) : 0; } catch (e) {}
+    if (last === 'installed') return;
+    if (last && Date.now() - (+last) < 7 * 864e5) return;   // «Позже» — снова через неделю
+    setTimeout(function () { if (!D.getElementById('pkSheet') && !standalone()) open('install'); }, 4000);
+  }
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!--/pwa-kit-->
 </body>
 </html>
